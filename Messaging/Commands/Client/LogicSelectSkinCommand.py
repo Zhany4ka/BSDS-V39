@@ -14,18 +14,23 @@ class LogicSelectSkinCommand(Reader):
 
     def decode(self):
         print()
-        self.skinData = self.readDataReferenceDouble()
+        self.skinData = self.readDataReferenceDouble(False)
         print(self.skinData)
         print(self.readBoolean())
-        self.randomSkinData = self.readDataReferenceDouble()
+        self.randomSkinData = self.readDataReferenceDouble(False)
         print(self.randomSkinData)
 
     def process(self):
         self.db = DatabaseManager()
-        self.database = json.loads(self.db.getPlayerWithLowID(self.player.LowID)[0][2])
+        self.database = self.db.getPlayerDocument(self.player.LowID)
+        if self.database is None:
+            return
         if self.skinData != 0:
+            brawlerID = Skins.getBrawlerBySkin(self.skinData[1])
+            if brawlerID is None:
+                return
             self.database['skinID'] = self.skinData[1]
-            self.database['selectedSkin'][Skins.getBrawlerBySkin(self, self.skinData[1])] = self.skinData[1]
+            self.database['selectedSkin'][brawlerID] = self.skinData[1]
         elif self.randomSkinData != 0:
             self.database['selectedRandomSkin'].append(self.randomSkinData[1])
         self.db.update_player_data(self.database, self.player.LowID)

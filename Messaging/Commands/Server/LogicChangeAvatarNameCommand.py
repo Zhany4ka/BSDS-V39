@@ -14,10 +14,11 @@ class LogicChangeAvatarNameCommand(Writer):
 
     def encode(self):
         self.db = DatabaseManager()
-        self.database = json.loads(self.db.getPlayerWithLowID(self.player.LowID)[0][2])
-        self.database['name'] = self.player.Name
-        self.database['IsRegistred'] = True
-        self.db.update_player_data(self.database, self.player.LowID)
+        self.database = self.db.getPlayerDocument(self.player.LowID)
+        if self.database is not None:
+            self.database['name'] = self.player.Name
+            self.database['IsRegistred'] = True
+            self.db.update_player_data(self.database, self.player.LowID)
 
         self.writeVint(201)
         self.writeString(self.player.Name)

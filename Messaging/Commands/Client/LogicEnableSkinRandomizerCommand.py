@@ -14,18 +14,23 @@ class LogicEnableSkinRandomizerCommand(Reader):
 
     def decode(self):
         print()
-        self.skinData = self.readDataReferenceDouble()
+        self.skinData = self.readDataReferenceDouble(False)
         print(self.skinData)
         self.state = self.readBoolean()
         print(self.state)
 
     def process(self):
         self.db = DatabaseManager()
-        self.database = json.loads(self.db.getPlayerWithLowID(self.player.LowID)[0][2])
+        self.database = self.db.getPlayerDocument(self.player.LowID)
+        if self.database is None:
+            return
         if self.skinData != 0:
+            brawlerID = Skins.getBrawlerBySkin(self.skinData[1])
+            if brawlerID is None:
+                return
             if self.state == True:
-                self.database['brawlerState'][Skins.getBrawlerBySkin(self, self.skinData[1])] = 18
+                self.database['brawlerState'][brawlerID] = 18
             else:
-                self.database['brawlerState'][Skins.getBrawlerBySkin(self, self.skinData[1])] = 2
-            self.database['selectedSkin'][Skins.getBrawlerBySkin(self, self.skinData[1])] = self.skinData[1]
+                self.database['brawlerState'][brawlerID] = 2
+            self.database['selectedSkin'][brawlerID] = self.skinData[1]
         self.db.update_player_data(self.database, self.player.LowID)
