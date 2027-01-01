@@ -31,4 +31,8 @@ class StarPointsNotification:
                         brawlerInfo.append(trophies - i)
                         brawlerInfo.append(StarPointsNotification.RewardedSP[StarpointsProgressIndex])
                         break
+            else:
+                # Brawlers below the first trophy road tier do not earn Star Points.
+                brawlerInfo.append(0)
+                brawlerInfo.append(0)
             ScoreEntry.encode(self, brawlerInfo)

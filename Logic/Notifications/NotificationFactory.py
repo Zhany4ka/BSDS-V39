@@ -58,11 +58,10 @@ class NotificationFactory:
     def encode(self, info):
         notificationID = info[1]['ID']
         if notificationID not in notificationId:
-            BaseNotification.encode(self, info)
             raise NotImplementedError(f"Notification with id {notificationID} is not implemented.")
-        elif type(notificationId[notificationID]) != str:
-            self.writeVint(notificationID)
-            notificationId[notificationID].encode(self, info)
-        else:
-            raise NotImplementedError(f"{notificationId[notificationID]} is not implemented.")
+        handler = notificationId[notificationID]
+        if isinstance(handler, str):
+            raise NotImplementedError(f"{handler} is not implemented.")
+        self.writeVint(notificationID)
+        handler.encode(self, info)
 
