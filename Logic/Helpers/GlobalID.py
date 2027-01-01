@@ -1,3 +1,12 @@
 class GlobalID:
-    def getClassID(self, globalId):
-        return (globalId / 1000000 + (globalId >> 31)) - (globalId * 1125899907 >> 63)
+    """Split Supercell global ids into a class id and an instance id."""
+
+    CLASS_ID_FACTOR = 1000000
+
+    @staticmethod
+    def getClassID(globalId):
+        return globalId // GlobalID.CLASS_ID_FACTOR
+
+    @staticmethod
+    def getInstanceID(globalId):
+        return globalId % GlobalID.CLASS_ID_FACTOR
