@@ -1,20 +1,16 @@
-import csv
+from Logic.Files.CsvTable import data_rows
 
 
 class Pins:
-
+    @staticmethod
     def getPinsID():
-        EmotesID = []
-        with open('Logic/Files/assets/csv_logic/emotes.csv') as csv_file:
-            csv_reader = csv.reader(csv_file, delimiter=',')
-            line_count = 0
-            for row in csv_reader:
-                if line_count == 0 or line_count == 1:
-                    line_count += 1
-                else:
-                    if row[1].lower() != 'true':
-                        EmotesID.append(line_count - 2)
-                    if row[0] != "":
-                        line_count += 1
+        """Return the row index of every enabled emote/pin.
 
-            return EmotesID
+        Rows with an empty name still occupy an index, so every row is
+        counted regardless of its name.
+        """
+        return [
+            index
+            for index, row in enumerate(data_rows('emotes.csv'))
+            if len(row) > 1 and row[1].lower() != 'true'
+        ]

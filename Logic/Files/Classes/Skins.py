@@ -1,135 +1,98 @@
-import csv
+from Logic.Files.CsvTable import data_rows
+
+
+def _formatted_row(index, row):
+    return [index] + [value for value in row if value != '']
+
+
+def _character_names(name):
+    """Return the character names that the given identifier refers to."""
+    wanted = name.lower()
+    names = set()
+    for row in data_rows('characters.csv'):
+        if len(row) > 3 and (row[0].lower() == wanted or row[3].lower() == wanted):
+            names.add(row[0])
+    return names
 
 
 class Skins:
-
+    @staticmethod
     def getSkinsID():
+        """Return the row index of every enabled skin.
 
-        SkinsID = []
+        Every CSV row keeps its position, including rows with an empty name:
+        the client addresses skins by their row index, so skipped rows must
+        not shift the ids of the following skins.
+        """
+        return [
+            index
+            for index, row in enumerate(data_rows('skins.csv'))
+            if len(row) > 2 and row[2].lower() != 'true'
+        ]
 
-        with open('Logic/Files/assets/csv_logic/skins.csv') as csv_file:
-            csv_reader = csv.reader(csv_file, delimiter=',')
-            line_count = 0
-            for row in csv_reader:
+    @staticmethod
+    def getBrawlerBySkin(skinID):
+        """Return the character index that owns the given skin, or None."""
+        skins = data_rows('skins.csv')
+        if not 0 <= skinID < len(skins):
+            return None
+        confName = skins[skinID][1]
+        confToCharacter = {
+            row[0]: row[1]
+            for row in data_rows('skin_confs.csv')
+            if len(row) > 1
+        }
+        brawlerName = confToCharacter.get(confName)
+        if not brawlerName:
+            return None
+        for index, row in enumerate(data_rows('characters.csv')):
+            if row and row[0] == brawlerName:
+                return index
+        return None
 
-                if line_count == 0 or line_count == 1:
-                    line_count += 1
-                else:
-                    if row[2].lower() != "true":
-                        (line_count - 2)
-                        SkinsID.append(line_count - 2)
-                    if row[0] != "":
-                        line_count += 1
-
-            return SkinsID
-
-    def getBrawlerBySkin(self, skinID):
-        with open('Logic/Files/assets/csv_logic/skins.csv') as csv_file:
-            csv_reader = csv.reader(csv_file, delimiter=',')
-            line_count = 0
-            for row in csv_reader:
-
-                if line_count == 0 or line_count == 1:
-                    line_count += 1
-                else:
-                    if line_count - 2 == skinID:
-                        confName = row[1]
-                        with open('Logic/Files/assets/csv_logic/skin_confs.csv') as csv_file:
-                            csv_reader = csv.reader(csv_file, delimiter=',')
-                            line_count2 = 0
-                            for row2 in csv_reader:
-
-                                if line_count2 == 0 or line_count2 == 1:
-                                    line_count2 += 1
-                                else:
-                                    if row2[0] == confName:
-                                        brawlerName = row2[1]
-                                        with open('Logic/Files/assets/csv_logic/characters.csv') as csv_file:
-                                            csv_reader = csv.reader(csv_file, delimiter=',')
-                                            line_count3 = 0
-                                            for row3 in csv_reader:
-                                                if line_count3 == 0 or line_count3 == 1:
-                                                    line_count3 += 1
-                                                else:
-                                                    if row3[0] == brawlerName:
-                                                        return line_count3 - 2
-                                                    if row3[0] != "":
-                                                        line_count3 += 1
-                                    if row2[0] != "":
-                                        line_count2 += 1
-                    if row[0] != "":
-                        line_count += 1
-
+    @staticmethod
     def getSkinInfoByID(id):
-        with open('Logic/Files/assets/csv_logic/skins.csv') as csv_file:
-            csv_reader = csv.reader(csv_file, delimiter=',')
-            line_count = 0
-            for row in csv_reader:
+        """Return a formatted skin row with its index, or None."""
+        skins = data_rows('skins.csv')
+        if not 0 <= id < len(skins):
+            return None
+        return _formatted_row(id, skins[id])
 
-                if line_count == 0 or line_count == 1:
-                    line_count += 1
-                else:
-                    if line_count - 2 == id:
-                        formatedRow = []
-                        formatedRow.append(line_count - 2)
-                        for i in row:
-                            if i != '':
-                                formatedRow.append(i)
-                        print(formatedRow)
-                        break
-                    line_count += 1
-
+    @staticmethod
     def getSkinsForBrawler(name):
-        name = name + '_'
-        with open('Logic/Files/assets/csv_logic/skins.csv') as csv_file:
-            csv_reader = csv.reader(csv_file, delimiter=',')
-            line_count = 0
-            for row in csv_reader:
+        """Return formatted skin rows that belong to a character.
 
-                if line_count == 0 or line_count == 1:
-                    line_count += 1
-                else:
-                    if row[2].lower() != "true" and row[20].startswith(name.lower()):
-                        formatedRow = []
-                        formatedRow.append(line_count - 2)
-                        for i in row:
-                            if i != '':
-                                formatedRow.append(i)
-                        print(formatedRow)
-                    line_count += 1
+        ``name`` may be the character name (``ShotgunGirl``) or its item
+        identifier (``shelly``); matching is case-insensitive.
+        """
+        names = _character_names(name)
+        if not names:
+            return []
+        confToCharacter = {
+            row[0]: row[1]
+            for row in data_rows('skin_confs.csv')
+            if len(row) > 1
+        }
+        result = []
+        for index, row in enumerate(data_rows('skins.csv')):
+            if len(row) <= 2 or row[2].lower() == 'true':
+                continue
+            if confToCharacter.get(row[1]) in names:
+                result.append(_formatted_row(index, row))
+        return result
 
+    @staticmethod
     def getSkinInfoByName(name):
-        with open('Logic/Files/assets/csv_logic/skins.csv') as csv_file:
-            csv_reader = csv.reader(csv_file, delimiter=',')
-            line_count = 0
-            for row in csv_reader:
+        """Return the formatted row of the first skin with the given name."""
+        for index, row in enumerate(data_rows('skins.csv')):
+            if row and row[0] == name:
+                return _formatted_row(index, row)
+        return None
 
-                if line_count == 0 or line_count == 1:
-                    line_count += 1
-                else:
-                    if row[0] == name:
-                        formatedRow = []
-                        formatedRow.append(line_count - 2)
-                        for i in row:
-                            if i != '':
-                                formatedRow.append(i)
-                        print(formatedRow)
-                        break
-                    line_count += 1
-
+    @staticmethod
     def getSkinsInfo():
-        with open('Logic/Files/assets/csv_logic/skins.csv') as csv_file:
-            csv_reader = csv.reader(csv_file, delimiter=',')
-            line_count = 0
-            for row in csv_reader:
-
-                if line_count == 0 or line_count == 1:
-                    line_count += 1
-                else:
-                    formatedRow = []
-                    formatedRow.append(line_count - 2)
-                    for i in row:
-                        if i != '':
-                            formatedRow.append(i)
-                    print(formatedRow)
-                    line_count += 1
+        """Return every formatted skin row."""
+        return [
+            _formatted_row(index, row)
+            for index, row in enumerate(data_rows('skins.csv'))
+        ]

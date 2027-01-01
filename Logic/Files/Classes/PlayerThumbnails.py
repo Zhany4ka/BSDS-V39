@@ -1,18 +1,12 @@
-import csv
+from Logic.Files.CsvTable import data_rows
 
 
 class PlayerThumbnails:
+    @staticmethod
     def getThumbnailsID():
-        ThumbnailsID = []
-        with open('Logic/Files/assets/csv_logic/player_thumbnails.csv') as csv_file:
-            csv_reader = csv.reader(csv_file, delimiter=',')
-            line_count = 0
-            for row in csv_reader:
-                if line_count == 0 or line_count == 1:
-                    line_count += 1
-                else:
-                    if row[8].lower() == 'true':
-                        ThumbnailsID.append(line_count - 2)
-                    if row[0] != "":
-                        line_count += 1
-            return ThumbnailsID
+        """Return the row index of every thumbnail marked as a reward."""
+        return [
+            index
+            for index, row in enumerate(data_rows('player_thumbnails.csv'))
+            if len(row) > 8 and row[8].lower() == 'true'
+        ]

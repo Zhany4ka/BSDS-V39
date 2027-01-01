@@ -1,18 +1,12 @@
-import csv
+from Logic.Files.CsvTable import data_rows
 
 
 class Locations:
+    @staticmethod
     def getAllMaps():
-        Maps = []
-        with open('Logic/Files/assets/csv_logic/locations.csv', encoding="utf8") as csv_file:
-            csv_reader = csv.reader(csv_file, delimiter=',')
-            line_count = 0
-            for row in csv_reader:
-                if line_count == 0 or line_count == 1:
-                    line_count += 1
-                else:
-                    if row[1].lower() != 'true':
-                            Maps.append(line_count - 2)
-                    if row[0] != "":
-                        line_count += 1
-            return Maps
+        """Return the row index of every enabled map location."""
+        return [
+            index
+            for index, row in enumerate(data_rows('locations.csv'))
+            if len(row) > 1 and row[1].lower() != 'true'
+        ]

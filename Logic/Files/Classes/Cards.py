@@ -1,105 +1,69 @@
-import csv
+from Logic.Files.CsvTable import data_rows
+
+# MetaType column of cards.csv.
+UNLOCK_META_TYPE = '0'
+STAR_POWER_META_TYPE = '4'
+GADGET_META_TYPE = '5'
+
+
+def _is_available(row):
+    """A card is available when it is neither disabled nor locked."""
+    return row[4].lower() != 'true' and row[5].lower() != 'true'
 
 
 class Cards:
-
+    @staticmethod
     def getStarpowersID():
-        CardSkillsID = []
-        with open('Logic/Files/assets/csv_logic/cards.csv') as csv_file:
-            csv_reader = csv.reader(csv_file, delimiter=',')
-            line_count = 0
-            for row in csv_reader:
-                if line_count == 0 or line_count == 1:
-                    line_count += 1
-                else:
-                    if row[7] == '4' and row[4].lower() != "true" and row[5].lower() != "true":
-                        # print(line_count - 2, row[7], row[3], row[4], row[5])
-                        CardSkillsID.append(line_count - 2)
-                    line_count += 1
+        """Return the card index of every star power that is available."""
+        cards = []
+        for index, row in enumerate(data_rows('cards.csv')):
+            if len(row) > 7 and row[7] == STAR_POWER_META_TYPE and _is_available(row):
+                cards.append(index)
+        return cards
 
-            return CardSkillsID
-
-    def get_spg_by_brawlerID(self, brawlerID, type):
-        char_file = open('Logic/Files/assets/csv_logic/characters.csv')
-        csv_reader = csv.reader(char_file, delimiter=',')
-        line_count = 0
-
-        for row in csv_reader:
-            if line_count == 0 or line_count == 1:
-                line_count += 1
-            else:
-                line_count += 1
-                if line_count == brawlerID + 3:
-                    name = row[0]
-                    line_count += 1
-
-                    cards_file = open('Logic/Files/assets/csv_logic/cards.csv')
-                    csv_reader = csv.reader(cards_file, delimiter=',')
-                    line_count = 0
-
-                    for row in csv_reader:
-                        if line_count == 0 or line_count == 1:
-                            line_count += 1
-                        else:
-                            line_count += 1
-                            if type == 4:
-                                if row[6].lower() == '4' and row[3] == name:
-                                    id = line_count - 3
-                                    char_file.close()
-                                    cards_file.close()
-                                    return id
-
-                            elif type == 5:
-                                if row[3] == name and row[6].lower() == '5':
-                                    id = line_count - 3
-                                    char_file.close()
-                                    cards_file.close()
-                                    return id
-
-    def get_unlocked_spg(self, brawlerID):
-        char_file = open('Logic/Files/assets/csv_logic/characters.csv')
-        csv_reader = csv.reader(char_file, delimiter=',')
-        line_count = 0
-        id = []
-
-        for row in csv_reader:
-            if line_count == 0 or line_count == 1:
-                line_count += 1
-            else:
-                line_count += 1
-                if line_count == brawlerID + 3:
-                    name = row[0]
-                    line_count += 1
-
-                    cards_file = open('Logic/Files/assets/csv_logic/cards.csv')
-                    csv_reader = csv.reader(cards_file, delimiter=',')
-                    line_count = 0
-
-                    for row in csv_reader:
-                        if line_count == 0 or line_count == 1:
-                            line_count += 1
-                        else:
-                            line_count += 1
-                            if row[6].lower() == '4' and row[3] == name and row[4] != "true" or row[3] == name and row[6].lower() == '5' and row[4] != "true":
-                                print(row[0], line_count - 3)
-                                id.append(line_count - 3)
-
-                    char_file.close()
-                    cards_file.close()
-                    return id
-
+    @staticmethod
     def getBrawlersUnlockID():
-        CardUnlockID = []
-        with open('Logic/Files/assets/csv_logic/cards.csv') as csv_file:
-            csv_reader = csv.reader(csv_file, delimiter=',')
-            line_count = 0
-            for row in csv_reader:
-                if line_count == 0 or line_count == 1:
-                    line_count += 1
-                else:
-                    if row[7] == '0' and row[4].lower() != "true" and row[5].lower() != "true":
-                        (line_count - 2, row[7], row[3], row[4], row[5])
-                        CardUnlockID.append(line_count - 2)
-                    line_count += 1
+        """Return the card index of every character unlock card."""
+        cards = []
+        for index, row in enumerate(data_rows('cards.csv')):
+            if len(row) > 7 and row[7] == UNLOCK_META_TYPE and _is_available(row):
+                cards.append(index)
+        return cards
 
-            return CardUnlockID
+    @staticmethod
+    def _getBrawlerName(brawlerID):
+        characters = data_rows('characters.csv')
+        if not 0 <= brawlerID < len(characters):
+            return None
+        return characters[brawlerID][0]
+
+    @staticmethod
+    def get_spg_by_brawlerID(brawlerID, type):
+        """Return the first available star power (4) or gadget (5) of a brawler."""
+        type = str(type)
+        if type not in (STAR_POWER_META_TYPE, GADGET_META_TYPE):
+            return None
+        name = Cards._getBrawlerName(brawlerID)
+        if not name:
+            return None
+        for index, row in enumerate(data_rows('cards.csv')):
+            if len(row) > 7 and row[3] == name and row[7] == type and _is_available(row):
+                return index
+        return None
+
+    @staticmethod
+    def get_unlocked_spg(brawlerID):
+        """Return every available star power and gadget card of a brawler."""
+        name = Cards._getBrawlerName(brawlerID)
+        if not name:
+            return []
+        ids = []
+        for index, row in enumerate(data_rows('cards.csv')):
+            if (
+                len(row) > 7
+                and row[3] == name
+                and row[7] in (STAR_POWER_META_TYPE, GADGET_META_TYPE)
+                and _is_available(row)
+            ):
+                ids.append(index)
+        return ids

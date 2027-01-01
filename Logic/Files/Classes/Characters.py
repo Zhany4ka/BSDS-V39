@@ -1,19 +1,14 @@
-import csv
+from Logic.Files.CsvTable import data_rows
 
 
 class Characters:
-
+    @staticmethod
     def getBrawlersID():
+        """Return the CSV row index of every playable hero."""
         BrawlersID = []
-        with open('Logic/Files/assets/csv_logic/characters.csv') as csv_file:
-            csv_reader = csv.reader(csv_file, delimiter=',')
-            line_count = 0
-            for row in csv_reader:
-                if line_count == 0 or line_count == 1:
-                    line_count += 1
-                else:
-                    if row[23] == 'Hero' and row[1].lower() != 'true' and row[2].lower() != 'true' and row[0] != "MechaDudeBig":
-                        BrawlersID.append(line_count - 2)
-                    line_count += 1
-
-            return BrawlersID
+        for index, row in enumerate(data_rows('characters.csv')):
+            if len(row) <= 23:
+                continue
+            if row[23] == 'Hero' and row[1].lower() != 'true' and row[2].lower() != 'true' and row[0] != "MechaDudeBig":
+                BrawlersID.append(index)
+        return BrawlersID
