@@ -63,10 +63,10 @@ class LoginMessage(Reader):
                 if self.player.LowID in self.AccountCreated and self.player.LowID != 0:
                     self.db.LoadAccount(self.player.LowID, self.player)
                 else:
-                    data = Players.CreateAccount(Players, self.player.HighID, self.player.LowID, self.player.Token)
+                    data = self.player.CreateAccount(self.player.HighID, self.player.LowID, self.player.Token)
                     self.db.createAccount(self.player.LowID, self.player.Token, data)
             except Exception:
-                data = Players.CreateAccount(Players, self.player.HighID, self.player.LowID, self.player.Token)
+                data = self.player.CreateAccount(self.player.HighID, self.player.LowID, self.player.Token)
                 self.db.createAccount(self.player.LowID, self.player.Token, data)
             ClientsManager.AddSocket(self.player.LowID, self.client)
 
