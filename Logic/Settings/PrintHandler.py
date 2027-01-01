@@ -12,7 +12,9 @@ class PrintManager:
 
     def printLogin(self):
         if Configuration.Print["Login"] == True:
-            print(f'\nHighID: {self.player.HighID}, LowID: {self.player.LowID}, Token: {self.player.Token}\n')
+            # Never print the session token: it is a credential that allows
+            # anyone reading the log to sign in as this player.
+            print(f'\nHighID: {self.player.HighID}, LowID: {self.player.LowID}\n')
 
             print(f'Major: {self.Major}, Minor: {self.Minor}, Build: {self.Build}\n')
 
