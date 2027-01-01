@@ -1,6 +1,6 @@
 from Logic.Data.DataManager import Writer
 from Logic.Data.DataManager import Reader
-from LogicGemOffer import LogicGemOffer
+from Logic.Classes.LogicGemOffer import LogicGemOffer
 
 
 class LogicOfferBundle:

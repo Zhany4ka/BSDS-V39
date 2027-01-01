@@ -1,5 +1,5 @@
-from Logic.LogicCondition import LogicCondition
-from Logic.LogicGemOffer import LogicGemOffer
+from Logic.Classes.LogicCondition import LogicCondition
+from Logic.Classes.LogicGemOffer import LogicGemOffer
 from Logic.Data.DataManager import Writer
 from Logic.Data.DataManager import Reader
 

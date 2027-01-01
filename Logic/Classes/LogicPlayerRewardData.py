@@ -1,4 +1,4 @@
-from Logic.LogicRewardConfig import LogicRewardConfig
+from Logic.Classes.LogicRewardConfig import LogicRewardConfig
 from Logic.Data.DataManager import Writer
 from Logic.Data.DataManager import Reader
 
