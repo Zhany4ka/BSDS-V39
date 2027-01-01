@@ -1,86 +1,102 @@
 import json
 import sqlite3
-import traceback
+
+# Fields stored inside the JSON document and the player attribute they belong to.
+PLAYER_DOCUMENT_FIELDS = {
+    'name': 'Name',
+    'IsRegistred': 'isRegistred',
+    'level': 'level',
+    'DoNotDisturb': 'doNotDisturb',
+    'friend': 'friends',
+    'highestTrophies': 'highestTrophies',
+    'brawlerID': 'brawlerID',
+    'skinID': 'skinID',
+    'selectedSkin': 'selectedSkin',
+    'brawlerState': 'brawlerState',
+    'brawlersTrophies': 'brawlersTrophies',
+    'selectedRandomSkin': 'selectedRandomSkin',
+    'starpowerID': 'starpowerID',
+    'playericon': 'thumbnails',
+    'namecolor': 'nameColor',
+    'trophies': 'trophies',
+    'experience': 'experience',
+    'gameroomID': 'room_id',
+    'roomInfo': 'roomInfo',
+    'allianceID': 'alliance_id',
+    'isBanned': 'isBanned',
+    'gems': 'gems',
+    'coins': 'coins',
+}
 
 
 class DatabaseManager():
-    def __init__(self):
-        self.conn = sqlite3.connect("player.sqlite")
+    def __init__(self, db_path="player.sqlite"):
+        self.db_path = db_path
+        self.conn = sqlite3.connect(db_path)
         self.cursor = self.conn.cursor()
-        try:
-            self.cursor.execute("""CREATE TABLE main (LowID integer, Token text, Data json)""")
-        except:
-            pass
+        self.cursor.execute("CREATE TABLE IF NOT EXISTS main (LowID integer, Token text, Data json)")
+        self.conn.commit()
 
     def createAccount(self, lowID, token, data):
-        try:
-            self.cursor.execute("INSERT INTO main (LowID, Token, Data) VALUES (?, ?, ?)",
-                                (lowID, token, json.dumps(data, ensure_ascii=0)))
-            self.conn.commit()
-        except Exception:
-            print(traceback.format_exc())
+        with self.conn:
+            self.cursor.execute(
+                "INSERT INTO main (LowID, Token, Data) VALUES (?, ?, ?)",
+                (lowID, token, json.dumps(data, ensure_ascii=False)),
+            )
 
-    def GetAllDb(self, low_id):
-        self.playersId = []
-        try:
-            self.cursor.execute("SELECT * from main")
-            self.db = self.cursor.fetchall()
-            for i in range(len(self.db)):
-                self.playersId.append(self.db[i][0])
-            return self.playersId
-        except Exception:
-            print(traceback.format_exc())
+    def GetAllDb(self, low_id=None):
+        self.cursor.execute("SELECT LowID FROM main")
+        self.playersId = [row[0] for row in self.cursor.fetchall()]
+        return self.playersId
 
     def getPlayerWithLowID(self, low):
-        try:
-            self.cursor.execute("SELECT * from main where LowID=?", (low,))
-            return self.cursor.fetchall()
-        except Exception:
-            print(traceback.format_exc())
+        self.cursor.execute("SELECT LowID, Token, Data FROM main WHERE LowID=?", (low,))
+        return self.cursor.fetchall()
 
     def LoadAccount(self, low, player):
-        try:
-            self.player = player
-            self.cursor.execute("SELECT * from main where LowID=?", (low,))
-            self.players = self.cursor.fetchall()
-            self.players = json.loads(self.players[0][2])
-            self.player.Name = self.players['name']
-            self.player.isRegistred = self.players['IsRegistred']
-            self.player.level = self.players['level']
-            self.player.doNotDisturb = self.players['DoNotDisturb']
-            self.player.friends = self.players['friend']
-            self.player.highestTrophies = self.players['highestTrophies']
-            self.player.brawlerID = self.players['brawlerID']
-            self.player.skinID = self.players['skinID']
-            self.player.selectedSkin = self.players['selectedSkin']
-            self.player.brawlerState = self.players['brawlerState']
-            self.player.brawlersTrophies = self.players['brawlersTrophies']
-            self.player.selectedRandomSkin = self.players['selectedRandomSkin']
-            self.player.starpowerID = self.players['starpowerID']
-            self.player.thumbnails = self.players['playericon']
-            self.player.nameColor = self.players['namecolor']
-            self.player.trophies = self.players['trophies']
-            self.player.experience = self.players['experience']
-            self.player.room_id = self.players['gameroomID']
-            self.player.roomInfo = self.players['roomInfo']
-            self.player.alliance_id = self.players['allianceID']
-            self.player.isBanned = self.players['isBanned']
-            self.player.gems = self.players['gems']
-            self.player.coins = self.players['coins']
+        """Load a stored account into ``player``.
 
-        except Exception:
-            print(traceback.format_exc())
+        Returns True when the account was found and decoded, False when no
+        row exists or its JSON document is unreadable.
+        """
+        document = self.getPlayerDocument(low)
+        if document is None:
+            return False
+        for key, attribute in PLAYER_DOCUMENT_FIELDS.items():
+            if key in document:
+                setattr(player, attribute, document[key])
+        # JSON object keys are always strings, while the in-memory profile
+        # models these maps with integer brawler ids.
+        for attribute in ('selectedSkin', 'brawlerState', 'brawlersTrophies'):
+            value = getattr(player, attribute, None)
+            if isinstance(value, dict):
+                try:
+                    setattr(player, attribute, {int(key): item for key, item in value.items()})
+                except (TypeError, ValueError):
+                    pass
+        return True
+
+    def getPlayerDocument(self, low):
+        """Return the parsed JSON document of an account, or None."""
+        rows = self.getPlayerWithLowID(low)
+        if not rows:
+            return None
+        try:
+            document = json.loads(rows[0][2])
+        except (TypeError, ValueError):
+            return None
+        return document if isinstance(document, dict) else None
 
     def update_player_data(self, data, lowID):
-        try:
-            self.cursor.execute("UPDATE main SET Data=? WHERE LowID=?", (json.dumps(data, ensure_ascii=0), lowID))
-            self.conn.commit()
-        except Exception:
-            print(traceback.format_exc())
+        with self.conn:
+            self.cursor.execute(
+                "UPDATE main SET Data=? WHERE LowID=?",
+                (json.dumps(data, ensure_ascii=False), lowID),
+            )
 
     def getPlayerDB(self, token):
-        try:
-            self.cursor.execute("SELECT * from main where Token=?", (token,))
-            return self.cursor.fetchall()
-        except Exception:
-            print(traceback.format_exc())
+        self.cursor.execute("SELECT LowID, Token, Data FROM main WHERE Token=?", (token,))
+        return self.cursor.fetchall()
+
+    def close(self):
+        self.conn.close()
