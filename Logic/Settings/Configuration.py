@@ -2,7 +2,8 @@ class Configuration:
     Print = {
         "DisabledPrint": True,
         "Login": False,
-        "Analytics": False
+        "Analytics": False,
+        "Payloads": False
     }
 
     Settings = { }
