@@ -66,7 +66,7 @@ class Writer:
         if len(args) == 1:
             self.writeUInt8(args[0])
         else:
-            self.writeMultiBool(args)
+            self.writeMultiBool(*args)
 
     def writeCompressedString(self, data: bytes):
         compressed = zlib.compress(data)
@@ -82,11 +82,13 @@ class Writer:
 
     def writeVint(self, data, rotate: bool = True):
         final = b''
+        if not -2147483648 <= data <= 2147483647:
+            raise ValueError(f"VInt value out of signed 32-bit range: {data}")
         if data == 0:
             self.writeByte(0)
-        elif data < 0:
-            self.writeVint((2147483648 * 2) + data)
         else:
+            # ZigZag maps signed values to unsigned ones so that small
+            # negative numbers stay short on the wire.
             data = (data << 1) ^ (data >> 31)
             while data:
                 b = data & 0x7f
@@ -116,7 +118,12 @@ class Writer:
             self.buffer += encoded
 
     def writeStringReference(self, string: str = None):
-        encoded = string.encode('utf-8')
+        if string is None:
+            encoded = b''
+        elif isinstance(string, bytes):
+            encoded = string
+        else:
+            encoded = string.encode('utf-8')
         self.writeInt16(0)
         self.writeVint(len(encoded))
         self.buffer += encoded
@@ -138,11 +145,6 @@ class Writer:
         else:
             self.writeVint(x)
             self.writeVint(y)
-
-    def writeArrayVint(self, array):
-        self.writeVint(len(array))
-        for i in array:
-            self.writeVint(i)
 
     def send(self, PlayerLowID, cryptoBytesEnd: int = 1):
         self.encode()
@@ -181,33 +183,39 @@ class Reader(BufferedReader):
         super().__init__(BytesIO(header_bytes))
         self.bytes_of_packets = header_bytes
 
+    def _readExact(self, length):
+        data = self.read(length)
+        if len(data) != length:
+            raise EOFError("Unexpected end of stream while reading fixed-width data.")
+        return data
+
     def readByte(self):
-        return int.from_bytes(self.read(1), "big")
+        return int.from_bytes(self._readExact(1), "big")
 
     def readBytes(self, length):
         return self.read(length)
 
     def readBoolean(self):
-        result = bool.from_bytes(bytes=self.read(1), byteorder='big', signed=False)
+        result = bool.from_bytes(bytes=self._readExact(1), byteorder='big', signed=False)
         if result == True:
             return True
         else:
             return False
 
     def readIntLE(self):
-        return int.from_bytes(self.read(4), "little")
+        return int.from_bytes(self._readExact(4), "little")
 
     def readInt(self):
-        return int.from_bytes(self.read(4), "big")
+        return int.from_bytes(self._readExact(4), "big")
 
     def readInt8(self):
-        return int.from_bytes(self.read(1), "big")
+        return int.from_bytes(self._readExact(1), "big")
 
     def readInt16(self):
-        return int.from_bytes(self.read(2), "big")
+        return int.from_bytes(self._readExact(2), "big")
 
     def readInt24(self):
-        return int.from_bytes(self.read(3), "big")
+        return int.from_bytes(self._readExact(3), "big")
 
     def readVint(self):
         n = self.readVarint(True)
@@ -220,7 +228,7 @@ class Reader(BufferedReader):
         return ID
 
     def readShort(self, length=2):
-        return int.from_bytes(self.read(length), "big")
+        return int.from_bytes(self._readExact(length), "big")
 
     def readLong(self):
         high = self.readInt()
@@ -228,73 +236,64 @@ class Reader(BufferedReader):
         return [high, low]
 
     def readCompressedString(self):
-        self.readInt()
-        data_length = self.readIntLE()
-
-        compressed = self.readBytes(data_length)
-
-        return zlib.decompress(compressed)
+        compressed_length = self.readInt()
+        if compressed_length < 4:
+            raise ValueError(f"Invalid compressed string length: {compressed_length}")
+        uncompressed_length = self.readIntLE()
+        compressed = self.readBytes(compressed_length - 4)
+        if len(compressed) != compressed_length - 4:
+            raise EOFError("Unexpected end of stream while reading a compressed string.")
+        data = zlib.decompress(compressed)
+        if len(data) != uncompressed_length:
+            raise ValueError(
+                f"Compressed string length mismatch: header says {uncompressed_length}, "
+                f"payload has {len(data)} bytes."
+            )
+        return data
 
     def readStringReference(self):
-        return self.readString()
+        self.readInt16()
+        length = self.readVint()
+        data = self.read(length)
+        if len(data) != length:
+            raise EOFError("Unexpected end of stream while reading a string reference.")
+        return data.decode('utf-8')
 
     def readUInt8(self):
         return self.readUInteger()
 
     def readUInteger(self, length: int = 1, endian: str = 'big'):
-        result = 0
-        i = 0
-        for x in range(length):
-            byte = self.bytes_of_packets[i]
+        data = self.read(length)
+        if len(data) != length:
+            raise EOFError("Unexpected end of stream while reading an unsigned integer.")
+        return int.from_bytes(data, endian)
 
-            bit_padding = x * 8
-            if endian == 'big':
-                bit_padding = (8 * (length - 1)) - bit_padding
-
-            result |= byte << bit_padding
-            i += 1
-
-        return result
+    def _readStringPayload(self, length):
+        if length < 0:
+            raise IndexError("String out of range.")
+        data = self.read(length)
+        if len(data) != length:
+            raise IndexError("String out of range.")
+        return data
 
     def readStringBot(self):
-        lenght = self.readVint()
-        if lenght == pow(2, 32) - 1:
+        length = self.readVint()
+        if length in (-1, pow(2, 32) - 1):
             return b""
-        else:
-            try:
-                decoded = self.read(lenght)
-            except MemoryError:
-                raise IndexError("String out of range.")
-            else:
-                return decoded.decode('utf-8')
+        return self._readStringPayload(length).decode('utf-8')
 
     def readString(self):
-        lenght = self.readInt()
-        (pow(2, 32) - 1)
-        if lenght == pow(2, 32) - 1:
+        length = self.readInt()
+        if length == pow(2, 32) - 1:
             return b""
-        else:
-            try:
-                decoded = self.read(lenght)
-            except MemoryError:
-                raise IndexError("String out of range.")
-            else:
-                return decoded.decode('utf-8')
+        return self._readStringPayload(length).decode('utf-8')
 
     def readDataReference(self):
         high = self.readVint()
-        low = self.readVint()
-        if (high):
-            return high * 1000000 + low
-        else:
-            return 0
-
-    def readDataReferenceDouble(self):
-        high = self.readVint()
-        if high == 0:
+        if not high:
             return 0
         low = self.readVint()
-        return [high, low]
+        return high * 1000000 + low
 
     def readDataReferenceDouble(self, retList = True):
         high = self.readVint()
@@ -309,7 +308,10 @@ class Reader(BufferedReader):
         result = 0
         shift = 0
         while True:
-            byte = self.readByte()
+            raw = self.read(1)
+            if not raw:
+                raise EOFError("Unexpected end of stream while reading a varint.")
+            byte = raw[0]
             if rotate and shift == 0:
                 seventh = (byte & 0x40) >> 6  # save 7th bit
                 msb = (byte & 0x80) >> 7  # save msb
@@ -320,4 +322,6 @@ class Reader(BufferedReader):
             shift += 7
             if not (byte & 0x80):
                 break
+            if shift >= 35:
+                raise ValueError("Varint is longer than five bytes.")
         return result
