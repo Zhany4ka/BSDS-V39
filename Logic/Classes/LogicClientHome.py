@@ -16,8 +16,8 @@ class LogicClientHome:
         self.writeLong(self.player.HighID, self.player.LowID)  # PlayerID
 
         self.writeVint(len(Configuration.Inbox)) # Notification Factory
-        for notifInfo in Configuration.Inbox:
-            NotificationFactory.encode(self, (Configuration.Inbox.index(notifInfo), notifInfo))
+        for index, notifInfo in enumerate(Configuration.Inbox):
+            NotificationFactory.encode(self, (index, notifInfo))
 
         self.writeVint(-64)  # VideoAdStarted
         self.writeBoolean(False)
